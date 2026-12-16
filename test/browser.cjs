@@ -1,0 +1,28 @@
+'use strict';
+const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
+try{
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const base='http://127.0.0.1:'+server.address().port+'/';
+ await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
+ await page.locator('[data-nav="stock"]').click();await page.locator('#search').fill('Taça Barone água');
+ const row=page.locator('.stockrow').first();await row.waitFor();assert.equal(await row.locator('[data-inlinecount]').inputValue(),'450');
+ await page.locator('[data-step="10"]').click();await row.locator('[data-bump="10"]').first().click();assert.equal(await row.locator('[data-inlinecount]').inputValue(),'460');
+ await row.locator('[data-bump="-10"]').first().click();assert.equal(await row.locator('[data-inlinecount]').inputValue(),'450');
+ await row.getByText('+ 1 caixa',{exact:true}).click();assert.equal(await row.locator('[data-inlinecount]').inputValue(),'475');
+ await page.reload();await page.locator('[data-nav="stock"]').click();await page.locator('#search').fill('Taça Barone água');assert.equal(await row.locator('[data-inlinecount]').inputValue(),'475');
+ await page.locator('[data-nav="home"]').click();await page.getByRole('button',{name:'Abrir festa',exact:true}).first().click();
+ await page.locator('[data-tab="ops"]').click();await page.getByText('Aluguéis e empréstimos',{exact:true}).waitFor();
+ await page.locator('#saveKit input').fill('Kit de teste');await page.locator('#saveKit button').click();await page.getByText('Kit de teste',{exact:true}).waitFor();
+ await page.locator('#addRental input[name="name"]').fill('Jarra alugada teste');await page.locator('#addRental input[name="qty"]').fill('3');await page.locator('#addRental button').click();await page.getByText('Jarra alugada teste · 3 un.',{exact:true}).waitFor();
+ await page.locator('[data-act="openvoice"]').click();await page.locator('#voiceText').fill('10 taças barone água');await page.locator('[data-act="previewvoice"]').click();await page.locator('#voicePreview').getByText('✓ 10 × Taça Barone água',{exact:true}).waitFor();await page.locator('[data-act="voiceclose"]').click();
+ await page.locator('[data-tab="back"]').click();await page.locator('#search').fill('Taça Barone água');await page.locator('[data-loss]').first().click();await page.locator('#moveForm input[name="qty"]').fill('5');await page.locator('#moveForm input[name="reason"]').fill('Teste de quebra');await page.locator('#moveForm button[type="submit"],#moveForm button:not([type])').last().click();await page.getByText('Baixas: 5 · Transferidos: 0',{exact:true}).waitFor();
+ await page.locator('[data-nav="calendar"]').click();await page.getByText('Agenda de festas',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('pradela-v1')),null);
+ assert.deepEqual(errors,[]);console.log('PASS navegador: treino, estoque, caixas, persistência, festa, kit, aluguel, voz, baixa, agenda e isolamento.');
+}finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
