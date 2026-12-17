@@ -425,7 +425,7 @@ try{
  await page.locator('[data-act="kitclose"]').click();
  await page.locator('#search').fill('Taça Barone água');
  await page.locator('[data-print-event]').click();
- assert(await page.locator('#eventPrintPreview .sheetCategory').getByText('Talheres',{exact:true}).count());
+ assert(await page.locator('#eventPrintPreview .sheetGroupTitle').getByText('Talheres',{exact:true}).count());
  assert.equal(await page.locator('#eventPrintPreview .sheetSubgroup').getByText('Wolf',{exact:true}).count(),0);
  await page.locator('#eventPrintDialog').waitFor();
  assert.equal(await page.locator('#eventPrintPreview .sheetItem').count(),4);
