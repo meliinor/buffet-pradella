@@ -9,12 +9,17 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V2.8');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V2.9');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
+
  await page.locator('[data-nav="catalog"]').click();
+ await page.getByRole('button',{name:'Cozinha',exact:true}).click();
+ assert.deepEqual(await page.locator('#results .useSubhead').allInnerTexts(),['Mercado','Utensílios','Panelas']);
+ for(const name of ['Arroz','Muçarela de búfala','Queijo brie','Faca de chef','Jarra medidora','Panela grande'])await page.locator('#results .photoCard strong').getByText(name,{exact:true}).waitFor();
  await page.locator('#filter').selectOption('uso:talheres');
+ assert.equal(await page.locator('#results').getByText('Faca de chef',{exact:true}).count(),0);
  assert.equal(await page.locator('#results .useSection').count(),1);
 
  assert.equal(await page.locator('#results .useSubhead').count(),0);
@@ -50,7 +55,7 @@ try{
  await page.locator('[data-nav="home"]').click();await page.getByRole('button',{name:'Abrir festa',exact:true}).first().click();
  assert.equal(await page.locator('.workflowTabs button').count(),5);assert.equal(await page.locator('.workflowTabs button.active').getAttribute('data-tab'),'choose');assert.equal(await page.locator('#results [data-pick]').count(),4);
 
- await page.locator('[data-act="openkit"]').click();await page.locator('#kitSelect').selectOption('uso:talheres');
+ await page.locator('[data-act="openkit"]').click();await page.locator('#kitSelect').selectOption('uso:cozinha');assert.deepEqual(await page.locator('#kitPreview .useSubhead').allInnerTexts(),['Mercado','Utensílios','Panelas']);assert.equal(await page.locator('#kitPreview [data-kititem]:checked').count(),0);await page.locator('#kitSelect').selectOption('uso:talheres');
  await page.locator('#kitPreview').getByText('Faca jantar Wolf',{exact:true}).waitFor();assert.equal(await page.locator('#kitPreview .useSubhead').count(),0);assert.equal(await page.locator('#kitSelect option[value="wolf"], #kitSelect option[value="copper"]').count(),0);assert.equal(await page.locator('#kitPreview [data-kititem]:checked').count(),0);
  await page.locator('[data-act="kitclose"]').click();
  await page.locator('#search').fill('Taça Barone água');
