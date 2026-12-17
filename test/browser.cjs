@@ -67,7 +67,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.4.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.5');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
@@ -93,14 +93,15 @@ try{
  await kitchen.locator('[name="note"]').fill('Teste da equipe');
  await kitchen.locator('[name="weight"]').fill('850');
  await kitchen.locator('[name="expiry"]').fill('2024-01-12');
- await kitchen.locator('[name="pack"]').fill('6');
+ await kitchen.getByRole('button',{name:'+ Embalagem',exact:true}).click();await kitchen.locator('[name=packAmount]').fill('6');
  await kitchen.getByRole('button',{name:'Salvar item'}).click();
  await page.reload();await page.locator('[data-nav="kitchen"]').click();await page.locator('[data-act="kitchentab"][data-ksection="Panelas"]').click();
  assert.match(await krow.innerText(),/2 un\.[\s\S]*Teste da equipe/);
  assert.match(await krow.innerText(),/850 g[\s\S]*12\/01\/2024 · vencido/);
- await krow.getByRole('button',{name:'Adicionar uma embalagem'}).click();
+ await krow.getByText('Por pacote ou unidade',{exact:true}).click();
+ await krow.getByRole('button',{name:'＋ Somar pacotes'}).click();
  assert.match(await krow.innerText(),/Em estoque: 8 un/);
- await krow.getByRole('button',{name:'Remover uma embalagem'}).click();
+ await krow.getByRole('button',{name:'− Retirar pacotes'}).click();
  assert.match(await krow.innerText(),/Em estoque: 2 un/);
  await page.locator('[data-ks="10"]').click();
  assert(await krow.getByRole('button',{name:'Remover 10 un.'}).isDisabled());
@@ -115,6 +116,44 @@ try{
 
  await page.locator('[data-act="kitchentab"][data-ksection="Mercado"]').click();await page.getByRole('button',{name:'Editar Arroz',exact:true}).click();
  await kitchen.locator('[name="qty"]').fill('1');await kitchen.locator('[name="unit"]').selectOption('kg');await kitchen.getByRole('button',{name:'Salvar item'}).click();
+ const rice=page.locator('.kitchenRow').filter({hasText:'Arroz'});
+ await rice.getByRole('button',{name:'Editar Arroz'}).click();
+ for(const [i,label,n,u] of [[0,'Marca A','500','g'],[1,'Marca B','1','kg']]){
+  await kitchen.getByRole('button',{name:'+ Embalagem',exact:true}).click();
+  await kitchen.locator('[name=packLabel]').nth(i).fill(label);
+  await kitchen.locator('[name=packAmount]').nth(i).fill(n);
+  await kitchen.locator('[name=packUnit]').nth(i).selectOption(u);
+ }
+ await kitchen.getByRole('button',{name:'Salvar item'}).click();
+ await rice.getByText('Por pacote ou unidade',{exact:true}).click();
+ await rice.locator('[data-kpackcount]').fill('3');
+ assert.match(await rice.locator('output').innerText(),/1,5 kg/);
+ await rice.getByRole('button',{name:'＋ Somar pacotes'}).click();
+ assert.match(await rice.innerText(),/Em estoque: 2,5 kg/);
+ await rice.locator('[data-kpackchoice]').selectOption('1');
+ await rice.locator('[data-kpackcount]').fill('2');
+ assert.match(await rice.locator('output').innerText(),/2 kg/);
+ await rice.getByRole('button',{name:'＋ Somar pacotes'}).click();
+ assert.match(await rice.innerText(),/Em estoque: 4,5 kg/);
+ await rice.getByRole('button',{name:'− Retirar pacotes'}).click();
+ await rice.locator('[data-kpackchoice]').selectOption('0');
+ await rice.locator('[data-kpackcount]').fill('3');
+ await rice.getByRole('button',{name:'− Retirar pacotes'}).click();
+ assert.match(await rice.innerText(),/Em estoque: 1 kg/);
+ await page.locator('[data-act="kitchennew"]').click();
+ await kitchen.locator('[name=name]').fill('Óleo de teste');
+ await kitchen.locator('[name=unit]').selectOption('L');
+ await kitchen.getByRole('button',{name:'+ Embalagem',exact:true}).click();
+ await kitchen.locator('[name=packLabel]').fill('Frasco 900');
+ await kitchen.locator('[name=packAmount]').fill('900');
+ await kitchen.locator('[name=packUnit]').selectOption('ml');
+ await kitchen.getByRole('button',{name:'Salvar item'}).click();
+ const oil=page.locator('.kitchenRow').filter({hasText:'Óleo de teste'});
+ await oil.getByText('Por pacote ou unidade',{exact:true}).click();
+ await oil.locator('[data-kpackcount]').fill('5');
+ await oil.getByRole('button',{name:'＋ Somar pacotes'}).click();
+ assert.match(await oil.innerText(),/Em estoque: 4,5 L/);
+ assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('pradella-demo-v2')).stockHistory.some(m=>m.reason==='5 × Frasco 900 · 900 ml')));
  await page.locator('#kitchenParty').selectOption('demo-festa-a');await page.locator('[data-act="kitchenpick"]').click();
  await page.locator('#kitchenPickForm').getByRole('checkbox',{name:'Arroz',exact:true}).check();
  await page.locator('#kitchenPickForm').getByRole('checkbox',{name:'Jarra medidora',exact:true}).check();
@@ -123,6 +162,11 @@ try{
  await kitchen.locator('[name="qty"]').fill('1200');await kitchen.locator('[name="unit"]').selectOption('g');await kitchen.getByRole('button',{name:'Salvar item'}).click();
  assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/Em estoque: 1 kg · Faltam 200 g/);
  const arroz=page.locator('.kitchenRow').filter({hasText:'Arroz'});
+ await arroz.getByText('Por pacote ou unidade',{exact:true}).click();
+ await arroz.getByRole('button',{name:'＋ Somar pacotes'}).click();
+ assert.match(await arroz.innerText(),/1[.]700 g/);
+ assert.match(await arroz.innerText(),/Em estoque: 1 kg/);
+ await arroz.getByRole('button',{name:'− Retirar pacotes'}).click();
  await arroz.getByRole('button',{name:'Adicionar 10 g'}).click();
  assert.match(await arroz.innerText(),/Faltam 210 g/);
  await arroz.getByRole('button',{name:'Remover 10 g'}).click();
