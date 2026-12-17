@@ -49,11 +49,25 @@ try{
   await v.close();
  }
  if(process.env.ROLE_SCREENSHOT){const p=await browser.newPage({...options,deviceScaleFactor:2});await p.goto(roleTestURL.split('?')[0]);await p.getByRole('heading',{name:'Quem é você?'}).waitFor();await p.screenshot({path:process.env.ROLE_SCREENSHOT});await p.close()}
+ const preview=await browser.newPage(options);
+ for(const [slug,selector,expected] of [
+  ['cozinheiro','.kitchenWorkspace','Arroz'],['auxiliar-cozinha','.viewerPage','Jarra medidora'],
+  ['responsavel-montagem','.premiumHero','Visão geral'],['ajudante-montagem','.viewerPage','Garfo jantar Wolf']]){
+  await preview.goto(roleTestURL+'&perfil='+slug);
+  assert.match(await preview.locator(selector).innerText(),new RegExp(expected));
+  assert.equal(await preview.locator('#roleForm,[data-role-pick]').count(),0);
+  assert.match(await preview.locator('.demoBanner').innerText(),/Sem senha/);
+  if(selector==='.viewerPage'){await preview.getByRole('button',{name:'Imprimir lista',exact:true}).click();assert.match(await preview.locator('#eventPrintPreview').innerText(),new RegExp(expected));await preview.locator('[data-act="printclose"]').click()}
+ }
+ await preview.goto(roleTestURL.split('?')[0]+'?perfil=cozinheiro');
+ await preview.getByRole('heading',{name:'Quem é você?'}).waitFor();
+ assert.deepEqual(await preview.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('pradela-v1')||k.endsWith('-role-v1'))),[]);
+ await preview.close();
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.4');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.4.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
