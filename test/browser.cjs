@@ -9,7 +9,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
@@ -30,31 +30,44 @@ try{
  await kitchen.locator('[name="qty"]').fill('2');
  await kitchen.getByRole('button',{name:'Salvar item'}).click();
  const krow=page.locator('.kitchenRow').filter({hasText:'Panela de teste'});
- await krow.getByRole('button',{name:'Conferido: Panela de teste'}).click();
- assert.equal(await krow.locator('.kitchenCheck').getAttribute('aria-pressed'),'true');
+ assert.match(await krow.innerText(),/Em estoque: 2 un/);
  await krow.getByRole('button',{name:'Editar Panela de teste'}).click();
  await kitchen.locator('[name="note"]').fill('Teste da equipe');
  await kitchen.getByRole('button',{name:'Salvar item'}).click();
  await page.reload();await page.locator('[data-nav="kitchen"]').click();await page.locator('[data-act="kitchentab"][data-ksection="Panelas"]').click();
  assert.match(await krow.innerText(),/2 un\..*Teste da equipe/);
- assert.equal(await krow.locator('.kitchenCheck').getAttribute('aria-pressed'),'true');
+ assert.equal(await krow.locator('.kitchenCheck').count(),0);
  assert(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('pradella-demo-v2'));return d.kitchen.some(x=>x.name==='Panela de teste')&&!d.catalog.some(x=>x.name==='Panela de teste')&&!d.events.some(e=>Object.values(e.items).some(x=>x.name==='Panela de teste'))}));
+
+ await page.locator('[data-act="kitchentab"][data-ksection="Mercado"]').click();await page.getByRole('button',{name:'Editar Arroz',exact:true}).click();
+ await kitchen.locator('[name="qty"]').fill('1');await kitchen.locator('[name="unit"]').selectOption('kg');await kitchen.getByRole('button',{name:'Salvar item'}).click();
  await page.locator('#kitchenParty').selectOption('demo-festa-a');await page.locator('[data-act="kitchenpick"]').click();
  await page.locator('#kitchenPickForm').getByRole('checkbox',{name:'Arroz',exact:true}).check();
  await page.locator('#kitchenPickForm').getByRole('checkbox',{name:'Jarra medidora',exact:true}).check();
  await page.locator('#kitchenPickForm').getByRole('button',{name:'Incluir na festa'}).click();
  await page.getByRole('button',{name:'Editar Arroz',exact:true}).click();
- await kitchen.locator('[name="qty"]').fill('1200');await kitchen.getByRole('button',{name:'Salvar item'}).click();
- await page.getByRole('button',{name:'Comprado: Arroz',exact:true}).click();
+ await kitchen.locator('[name="qty"]').fill('1200');await kitchen.locator('[name="unit"]').selectOption('g');await kitchen.getByRole('button',{name:'Salvar item'}).click();
+ assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/Em estoque: 1 kg · Faltam 200 g/);
+ await page.getByRole('button',{name:'Separado: Arroz',exact:true}).click();
  await page.locator('#kitchenParty').selectOption('demo-festa-b');
  assert.equal(await page.locator('.kitchenRow').count(),0);
  await page.locator('#kitchenParty').selectOption('');
- assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/Quantidade a definir/);
+ assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/Em estoque: 1 kg/);
  await page.reload();await page.locator('[data-open="demo-festa-a"]').click();await page.getByRole('button',{name:'Lista da cozinha',exact:true}).click();
  assert.equal(await page.locator('#kitchenParty').inputValue(),'demo-festa-a');
  assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/1[.]200 g/);
- assert.equal(await page.getByRole('button',{name:'Comprado: Arroz',exact:true}).getAttribute('aria-pressed'),'true');
- assert(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('pradella-demo-v2'));return d.events[0].kitchenItems.length===2&&!d.events[1].kitchenItems&&!Object.values(d.events[0].items).some(x=>x.name==='Arroz')&&d.kitchen.find(x=>x.name==='Arroz').qty===null}));
+
+ assert.equal(await page.getByRole('button',{name:'Separado: Arroz',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
+ const ksheet=page.locator('#eventPrintPreview');
+ assert.equal(await ksheet.locator('.kitchenSheet .sheetItem').count(),2);assert.equal(await ksheet.locator('.sheetCheck').count(),2);
+ assert.match(await ksheet.innerText(),/Separação da cozinha/);
+ assert(!/Garfo jantar Wolf|Distribuição da equipe|Em estoque/.test(await ksheet.innerText()));
+ await page.locator('[data-act="printclose"]').click();
+ await page.locator('[data-nav="home"]').first().click();await page.locator('[data-open="demo-festa-a"]').click();await page.locator('[data-print-event]').click();
+ assert.equal(await ksheet.locator('.kitchenSheet').count(),0);assert(!/Arroz|Jarra medidora/.test(await ksheet.innerText()));
+ await page.locator('[data-act="printclose"]').click();
+ assert(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('pradella-demo-v2'));return d.events[0].kitchenItems.length===2&&!d.events[1].kitchenItems&&!Object.values(d.events[0].items).some(x=>x.name==='Arroz')&&d.kitchen.find(x=>x.name==='Arroz').qty===null&&d.kitchen.find(x=>x.name==='Arroz').stockQty===1}));
 
  await page.locator('[data-nav="catalog"]').click();
  await page.locator('#filter').selectOption('uso:talheres');
