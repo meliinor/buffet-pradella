@@ -88,7 +88,7 @@ try{
  await edit.locator('[name=unit]').selectOption('g');await edit.locator('[name=weight]').fill('500.125');
  await edit.locator('[name=unit]').selectOption('kg');
  assert.equal(await edit.locator('[name=weight]').inputValue(),'0.500125');
- assert.equal(await edit.locator('[data-kweight-label]').innerText(),'(kg)');
+ assert.equal(await edit.locator('[data-kweight-label]').innerText(),'Peso por unidade (kg)');
  await edit.locator('[name=unit]').selectOption('g');
  assert.equal(await edit.locator('[name=weight]').inputValue(),'500.125');
  await edit.locator('[name=unit]').selectOption('kg');
@@ -98,6 +98,26 @@ try{
  await preview.reload();await drice.getByRole('button',{name:'Editar Arroz'}).click();
  assert.equal(await edit.locator('[name=weight]').inputValue(),'0.500125');
  await edit.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await preview.locator('[data-act=kitchennew]').click();
+ await edit.locator('[name=name]').fill('Óleo conversão');
+ await edit.locator('[name=weight]').fill('400');
+ await edit.locator('[name=unit]').selectOption('ml');
+ assert.equal(await edit.locator('[data-kweight-label]').innerText(),'Volume por unidade (mL)');
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'');
+ await edit.locator('[name=weight]').fill('750');
+ await edit.locator('[name=unit]').selectOption('L');
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'0.75');
+ assert.equal(await edit.locator('[data-kweight-label]').innerText(),'Volume por unidade (L)');
+ await edit.locator('[name=unit]').selectOption('un.');
+ assert.equal(await edit.locator('[data-kweight-label]').innerText(),'Quantidade por unidade (un.)');
+ assert.equal(await edit.locator('[name=weight]').getAttribute('step'),'1');
+ await edit.locator('[name=weight]').fill('12');
+ await edit.locator('[name=unit]').selectOption('g');
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'400');
+ await edit.locator('[name=unit]').selectOption('L');
+ await edit.getByRole('button',{name:'Salvar item'}).click();
+ assert.match(await preview.locator('.kitchenRow').filter({hasText:'Óleo conversão'}).innerText(),/Volume por unidade: 0,75 L/);
+ assert(await preview.evaluate(()=>{const o=JSON.parse(localStorage.getItem('pradella-demo-v2-preview-cook')).kitchen.find(x=>x.name==='Óleo conversão');return o.weightGrams===400&&o.perUnitVolumeMl===750&&o.perUnitCounts['un.']===12}));
  await preview.locator('#kitchenParty').selectOption('demo-festa-a');
  await drice.getByText('Por pacote ou unidade',{exact:true}).click();
  await drice.getByRole('button',{name:'Dar baixa desses pacotes'}).click();
@@ -117,7 +137,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.5.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.5.3');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
@@ -147,7 +167,7 @@ try{
  await kitchen.getByRole('button',{name:'Salvar item'}).click();
  await page.reload();await page.locator('[data-nav="kitchen"]').click();await page.locator('[data-act="kitchentab"][data-ksection="Panelas"]').click();
  assert.match(await krow.innerText(),/2 un\.[\s\S]*Teste da equipe/);
- assert.match(await krow.innerText(),/850 g[\s\S]*12\/01\/2024 · vencido/);
+ assert.match(await krow.innerText(),/850 un\.[\s\S]*12\/01\/2024 · vencido/);
  await krow.getByText('Por pacote ou unidade',{exact:true}).click();
  await krow.getByRole('button',{name:'＋ Somar pacotes'}).click();
  assert.match(await krow.innerText(),/Em estoque: 8 un/);
