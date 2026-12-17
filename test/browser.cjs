@@ -24,10 +24,23 @@ try{
  assert.deepEqual(afterTask.events[0].kitchenItems,beforeTask.events[0].kitchenItems);
  const mark=cook.getByRole('button',{name:'Peguei: Peça do fogão'});
  await mark.click();assert.equal(await mark.getAttribute('aria-pressed'),'true');
+ assert.equal(await cook.getByRole('button',{name:'Imprimir pendências',exact:true}).count(),0);
  await cook.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
  assert.equal(await cook.locator('#eventPrintPreview .sheetTasks').count(),0);
  await cook.locator('[data-act=printclose]').click();
  await mark.click();assert.equal(await mark.getAttribute('aria-pressed'),'false');
+ await task.fill('Grelha já separada');await task.press('Enter');
+ await cook.getByRole('button',{name:'Peguei: Grelha já separada'}).click();
+ await cook.getByRole('button',{name:'Imprimir pendências',exact:true}).click();
+ assert.equal(await cook.locator('#eventPrintTitle').innerText(),'Prévia das pendências');
+ assert(await cook.locator('#teamListDownload').isHidden());
+ const tasksOnly=cook.locator('#eventPrintPreview');
+ assert.match(await tasksOnly.innerText(),/Falta pegar/);assert.match(await tasksOnly.innerText(),/Peça do fogão/);
+ assert.doesNotMatch(await tasksOnly.innerText(),/Grelha já separada|Arroz|Garfo/);
+ assert.equal(await tasksOnly.locator('.sheetCheck').count(),1);
+ if(process.env.PENDING_PDF)await cook.pdf({path:process.env.PENDING_PDF,preferCSSPageSize:true});
+ await cook.locator('[data-act=printclose]').click();
+
  await cook.locator('#kitchenParty').selectOption('demo-festa-b');assert.equal(await mark.count(),0);
  await cook.locator('#kitchenParty').selectOption('demo-festa-a');await mark.waitFor();
  await task.fill('Rascunho');await task.press('Enter');
@@ -42,6 +55,11 @@ try{
  await remote.getByText('Abrir lista recebida',{exact:true}).click();await remote.locator('#viewerListFile').setInputFiles({name:'lista.json',mimeType:'application/json',buffer:delivery});
  await remote.locator('.viewerPage .sheetItem').getByText('Arroz',{exact:true}).waitFor();
  await remote.locator('.viewerPage .sheetTasks').getByText('Peça do fogão',{exact:true}).waitFor();
+ await remote.getByRole('button',{name:'Imprimir pendências',exact:true}).click();
+ assert.match(await remote.locator('#eventPrintPreview').innerText(),/Peça do fogão/);
+ assert.doesNotMatch(await remote.locator('#eventPrintPreview').innerText(),/Arroz/);
+ await remote.locator('[data-act=printclose]').click();
+
  assert.equal(await remote.locator('#lastMinuteForm, [data-task-toggle], [data-task-delete]').count(),0);
  assert.match(await remote.locator('.viewerPage .sheetQty').innerText(),/700/);
  await remote.getByRole('button',{name:'Imprimir lista',exact:true}).click();
@@ -86,6 +104,11 @@ try{
  await lead.locator('#lastMinuteForm button').click();
  await lead.getByRole('button',{name:'Imprimir lista da festa'}).click();
  await lead.locator('#eventPrintPreview .sheetTasks').getByText('Extensão do salão',{exact:true}).waitFor();
+ await lead.locator('[data-act=printclose]').click();
+ await lead.getByRole('button',{name:'Imprimir pendências',exact:true}).click();
+ assert.match(await lead.locator('#eventPrintPreview').innerText(),/Extensão do salão/);
+ assert.doesNotMatch(await lead.locator('#eventPrintPreview').innerText(),/Peça do fogão|Garfo/);
+
  await lead.locator('[data-act=printclose]').click();
 
  await lead.goto(roleTestURL+'&aba=cozinha');await lead.locator('#roleForm [name=password]').fill('TestePradella-1');await lead.getByRole('button',{name:'Entrar',exact:true}).click();await lead.locator('.premiumHero').waitFor();assert.equal(await lead.locator('.kitchenWorkspace').count(),0);
@@ -218,7 +241,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.9');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.9.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
