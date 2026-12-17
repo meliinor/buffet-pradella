@@ -84,6 +84,20 @@ try{
  await lemon.getByText('Por pacote ou unidade',{exact:true}).click();
  assert.match(await lemon.locator('output').innerText(),/5 un/);
  await lemon.getByRole('button',{name:'− Retirar pacotes'}).click();assert.match(await lemon.innerText(),/Em estoque: 5 un/);
+ await drice.getByRole('button',{name:'Editar Arroz'}).click();
+ await edit.locator('[name=unit]').selectOption('g');await edit.locator('[name=weight]').fill('500.125');
+ await edit.locator('[name=unit]').selectOption('kg');
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'0.500125');
+ assert.equal(await edit.locator('[data-kweight-label]').innerText(),'(kg)');
+ await edit.locator('[name=unit]').selectOption('g');
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'500.125');
+ await edit.locator('[name=unit]').selectOption('kg');
+ await edit.getByRole('button',{name:'Salvar item'}).click();
+ assert.match(await drice.innerText(),/Peso por unidade: 0,500125 kg/);
+ assert(await preview.evaluate(()=>JSON.parse(localStorage.getItem('pradella-demo-v2-preview-cook')).kitchen.find(x=>x.name==='Arroz').weightGrams===500.125));
+ await preview.reload();await drice.getByRole('button',{name:'Editar Arroz'}).click();
+ assert.equal(await edit.locator('[name=weight]').inputValue(),'0.500125');
+ await edit.getByRole('button',{name:'Cancelar',exact:true}).click();
  await preview.locator('#kitchenParty').selectOption('demo-festa-a');
  await drice.getByText('Por pacote ou unidade',{exact:true}).click();
  await drice.getByRole('button',{name:'Dar baixa desses pacotes'}).click();
@@ -103,7 +117,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.5.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.5.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
