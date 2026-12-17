@@ -9,7 +9,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V2.5');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V2.6');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
  await page.locator('[data-nav="stock"]').click();await page.locator('#search').fill('Taça Barone água');
@@ -25,8 +25,10 @@ try{
  await page.locator('[data-print-event]').click();
  await page.locator('#eventPrintDialog').waitFor();
  assert.equal(await page.locator('#eventPrintPreview .sheetItem').count(),4);
+ assert.equal(await page.locator('#eventPrintPreview .sheetCrewRow').count(),3);
+ assert.equal(await page.locator('#eventPrintPreview .sheetCrewTop h2').innerText(),'Distribuição da equipe');
  assert.equal(await page.locator('#eventPrintPreview .sheetCheck').count(),4);
- assert.equal(await page.locator('#eventPrintPreview .sheetListTop h2').innerText(),'Materiais da festa');
+ assert.equal(await page.locator('#eventPrintPreview .sheetListTop:not(.sheetCrewTop) h2').innerText(),'Materiais da festa');
  assert(await page.locator('#eventPrintPreview').innerText().then(v=>v.includes('Garfo jantar Wolf')));
  await page.evaluate(()=>{window.print=()=>{window.__printCalled=true}});
  await page.locator('[data-act="printconfirm"]').click();
@@ -48,5 +50,34 @@ try{
  await page.locator('[data-tab="back"]').click();await page.locator('#search').fill('Taça Barone água');await page.locator('[data-loss]').first().click();await page.locator('#moveForm input[name="qty"]').fill('5');await page.locator('#moveForm input[name="reason"]').fill('Teste de quebra');await page.locator('#moveForm button[type="submit"],#moveForm button:not([type])').last().click();await page.getByText('Baixas: 5 · Transferidos: 0',{exact:true}).waitFor();
  await page.locator('[data-nav="calendar"]').click();await page.getByText('Agenda de festas',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('pradela-v1')),null);
- await page.locator('[data-nav="home"]').click();await page.locator('[data-act="glassopen"]').click();await page.locator('#glassForm [name="guests"]').fill('200');await page.locator('#glassForm [name="service"]').fill('1');await page.locator('#glassForm [name="margin"]').fill('10');await page.locator('#glassForm [name="table"]').selectOption('no');assert.equal(await page.locator('.glassHero b').innerText(),'220');await page.locator('#glassForm [name="table"]').selectOption('yes');await page.locator('#glassForm [name="tableRate"]').fill('1');assert.equal(await page.locator('.glassHero b').innerText(),'440');await page.locator('[data-act="glassclose"]').click();assert.deepEqual(errors,[]);console.log('PASS navegador: treino, estoque, caixas, persistência, festa, kit, aluguel, voz, baixa, agenda e isolamento.');
+ await page.locator('[data-nav="home"]').click();await page.locator('[data-act="glassopen"]').click();await page.locator('#glassForm [name="guests"]').fill('200');await page.locator('#glassForm [name="service"]').fill('1');await page.locator('#glassForm [name="margin"]').fill('10');await page.locator('#glassForm [name="table"]').selectOption('no');assert.equal(await page.locator('.glassHero b').innerText(),'220');await page.locator('#glassForm [name="table"]').selectOption('yes');await page.locator('#glassForm [name="tableRate"]').fill('1');assert.equal(await page.locator('.glassHero b').innerText(),'440');await page.locator('[data-act="glassclose"]').click();
+
+ await page.locator('[data-open="demo-festa-a"]').click();
+ await page.locator('[data-tab="ops"]').click();
+ const crew=page.locator('#crewForm');
+ await crew.locator('[name="group"]').fill('Cozinha');
+ await crew.locator('[name="phase"]').selectOption('Pré-preparo');
+ await crew.locator('[name="role"]').fill('Auxiliar de teste');
+ await crew.locator('[name="qty"]').fill('3');
+ await crew.getByRole('button',{name:'Adicionar função'}).click();
+ const line=page.locator('.crewLine').filter({hasText:'Auxiliar de teste'});
+ await line.waitFor();assert.match(await line.innerText(),/3 pessoas/);
+ await line.getByRole('button',{name:'Editar',exact:true}).click();
+ await crew.locator('[name="qty"]').fill('4');
+ await crew.getByRole('button',{name:'Salvar alteração'}).click();
+ await page.reload();await page.locator('[data-open="demo-festa-a"]').click();
+ await page.locator('[data-print-event]').click();
+ assert.match(await page.locator('#eventPrintPreview .sheetCrewRow').filter({hasText:'Auxiliar de teste'}).innerText(),/4/);
+ await page.locator('[data-act="printclose"]').click();
+ await page.locator('[data-tab="ops"]').click();
+ await line.getByRole('button',{name:'Remover',exact:true}).click();
+ assert.equal(await line.count(),0);
+ await page.locator('[data-nav="home"]').first().click();
+ await page.locator('[data-open="demo-festa-b"]').click();
+ await page.locator('[data-print-event]').click();
+ assert.equal(await page.locator('#eventPrintPreview .sheetCrewRow').count(),0);
+ assert.match(await page.locator('#eventPrintPreview').innerText(),/Nenhuma função distribuída/);
+ assert.deepEqual(errors,[]);
+
+ console.log('PASS navegador: treino, estoque, caixas, persistência, festa, kit, aluguel, voz, baixa, agenda e isolamento.');
 }finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
