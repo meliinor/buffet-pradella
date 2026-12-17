@@ -4,12 +4,12 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
 try{
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu']}:{} )});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.3');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
@@ -33,9 +33,25 @@ try{
  assert.match(await krow.innerText(),/Em estoque: 2 un/);
  await krow.getByRole('button',{name:'Editar Panela de teste'}).click();
  await kitchen.locator('[name="note"]').fill('Teste da equipe');
+ await kitchen.locator('[name="weight"]').fill('850');
+ await kitchen.locator('[name="expiry"]').fill('2024-01-12');
+ await kitchen.locator('[name="pack"]').fill('6');
  await kitchen.getByRole('button',{name:'Salvar item'}).click();
  await page.reload();await page.locator('[data-nav="kitchen"]').click();await page.locator('[data-act="kitchentab"][data-ksection="Panelas"]').click();
- assert.match(await krow.innerText(),/2 un\..*Teste da equipe/);
+ assert.match(await krow.innerText(),/2 un\.[\s\S]*Teste da equipe/);
+ assert.match(await krow.innerText(),/850 g[\s\S]*12\/01\/2024 · vencido/);
+ await krow.getByRole('button',{name:'Adicionar uma embalagem'}).click();
+ assert.match(await krow.innerText(),/Em estoque: 8 un/);
+ await krow.getByRole('button',{name:'Remover uma embalagem'}).click();
+ assert.match(await krow.innerText(),/Em estoque: 2 un/);
+ await page.locator('[data-ks="10"]').click();
+ assert(await krow.getByRole('button',{name:'Remover 10 un.'}).isDisabled());
+ await krow.getByRole('button',{name:'Adicionar 10 un.'}).click();
+ assert.match(await krow.innerText(),/Em estoque: 12 un/);
+ await krow.getByRole('button',{name:'Remover 10 un.'}).click();
+ assert.match(await krow.innerText(),/Em estoque: 2 un/);
+ for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Kitchen overflow at '+width)}
+ await page.setViewportSize({width:390,height:844});
  assert.equal(await krow.locator('.kitchenCheck').count(),0);
  assert(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('pradella-demo-v2'));return d.kitchen.some(x=>x.name==='Panela de teste')&&!d.catalog.some(x=>x.name==='Panela de teste')&&!d.events.some(e=>Object.values(e.items).some(x=>x.name==='Panela de teste'))}));
 
@@ -48,6 +64,18 @@ try{
  await page.getByRole('button',{name:'Editar Arroz',exact:true}).click();
  await kitchen.locator('[name="qty"]').fill('1200');await kitchen.locator('[name="unit"]').selectOption('g');await kitchen.getByRole('button',{name:'Salvar item'}).click();
  assert.match(await page.locator('.kitchenRow').filter({hasText:'Arroz'}).innerText(),/Em estoque: 1 kg · Faltam 200 g/);
+ const arroz=page.locator('.kitchenRow').filter({hasText:'Arroz'});
+ await arroz.getByRole('button',{name:'Adicionar 10 g'}).click();
+ assert.match(await arroz.innerText(),/Faltam 210 g/);
+ await arroz.getByRole('button',{name:'Remover 10 g'}).click();
+ assert.match(await arroz.innerText(),/Faltam 200 g/);
+ const amount=arroz.getByRole('spinbutton',{name:'Quantidade da festa'});
+ await amount.fill('1200.5');await amount.press('Tab');
+ assert.match(await arroz.innerText(),/Faltam 200,5 g/);
+ await page.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
+ assert.match(await page.locator('#eventPrintPreview .sheetQty').first().innerText(),/1\.200,5/);
+ await page.locator('[data-act="printclose"]').click();
+ await amount.fill('1200');await amount.press('Tab');
  await page.getByRole('button',{name:'Separado: Arroz',exact:true}).click();
  await page.locator('#kitchenParty').selectOption('demo-festa-b');
  assert.equal(await page.locator('.kitchenRow').count(),0);
@@ -69,6 +97,12 @@ try{
  await page.locator('[data-act="printclose"]').click();
  assert(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('pradella-demo-v2'));return d.events[0].kitchenItems.length===2&&!d.events[1].kitchenItems&&!Object.values(d.events[0].items).some(x=>x.name==='Arroz')&&d.kitchen.find(x=>x.name==='Arroz').qty===null&&d.kitchen.find(x=>x.name==='Arroz').stockQty===1}));
 
+ await page.locator('[data-nav="kitchen"]').click();await page.locator('#kitchenParty').selectOption('');
+ await page.locator('[data-ksection="Panelas"]').click();
+ await krow.getByRole('button',{name:'Editar Panela de teste'}).click();
+ await kitchen.getByRole('button',{name:'Remover do estoque'}).click();
+ assert.equal(await krow.count(),0);
+ assert.match(await page.locator('.kitchenHistory .stockhistory').textContent(),/Item removido/);
  await page.locator('[data-nav="catalog"]').click();
  await page.locator('#filter').selectOption('uso:talheres');
  assert.equal(await page.locator('#results').getByText('Faca de chef',{exact:true}).count(),0);
