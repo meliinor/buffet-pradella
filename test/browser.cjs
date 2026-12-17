@@ -48,12 +48,23 @@ try{
  await remote.locator('#eventPrintPreview .sheetItem').getByText('Arroz',{exact:true}).waitFor();
  await remote.locator('[data-act=printclose]').click();await remote.reload();assert.equal(await remote.locator('#viewerParty option').count(),2);
  assert.equal(await remote.evaluate(()=>localStorage.getItem('pradella-demo-v2')),null);
+ await remote.getByRole('button',{name:'Sair',exact:true}).click();await remote.locator('#roleForm').waitFor();
+ assert.equal(await remote.locator('[data-role-pick],.viewerPage').count(),0);
+ await remote.reload();await remote.locator('#roleForm').waitFor();assert.equal(await remote.locator('#roleForm [type=password]').count(),0);
+ await remote.getByRole('button',{name:'Entrar',exact:true}).click();
+ await remote.locator('#viewerParty').selectOption('received:demo-festa-a');
+ await remote.locator('.sheetTasks').getByText('Peça do fogão',{exact:true}).waitFor();
  await remote.close();
  const snapshot=await cook.evaluate(()=>localStorage.getItem('pradella-demo-v2'));assert(snapshot);
  await cook.reload();assert.equal(await cook.locator('[data-role-pick]').count(),0);
  await cook.locator('#roleForm [name=password]').fill('Senha-errada');await cook.getByRole('button',{name:'Entrar',exact:true}).click();await cook.getByText('Senha incorreta.').waitFor();
  await cook.locator('#roleForm [name=password]').fill('TestePradella-1');await cook.getByRole('button',{name:'Entrar',exact:true}).click();await cook.locator('.kitchenWorkspace').waitFor();
  assert(!await cook.evaluate(()=>localStorage.getItem('pradella-demo-v2-role-v1').includes('TestePradella-1')));
+ await cook.getByRole('button',{name:'Sair',exact:true}).click();await cook.locator('#roleForm [name=password]').waitFor();
+ assert.equal(await cook.locator('.kitchenWorkspace,[data-role-pick]').count(),0);assert(await cook.locator('#roleExit').isHidden());
+ await cook.locator('#roleForm [name=password]').fill('TestePradella-1');await cook.getByRole('button',{name:'Entrar',exact:true}).click();
+ await cook.locator('#kitchenParty').selectOption('demo-festa-a');
+ await cook.locator('.lastMinute').getByText('Peça do fogão',{exact:true}).waitFor();
  await cook.close();
  const lead=await profile('assemblyLead');await assign(lead);await lead.locator('.premiumHero').waitFor();assert(await lead.locator('[data-nav=kitchen]').isHidden());
  await lead.locator('[data-open=demo-festa-a]').click();assert.equal(await lead.locator('[data-kparty]').count(),0);
@@ -88,6 +99,9 @@ try{
   assert.match(await preview.locator('.demoBanner').innerText(),/Sem senha/);
   if(selector==='.viewerPage'){await preview.getByRole('button',{name:'Imprimir lista',exact:true}).click();assert.match(await preview.locator('#eventPrintPreview').innerText(),new RegExp(expected));await preview.locator('[data-act="printclose"]').click()}
  }
+ await preview.getByRole('button',{name:'Sair',exact:true}).click();await preview.locator('#roleForm').waitFor();
+ assert.equal(await preview.locator('[type=password],[data-role-pick],.viewerPage').count(),0);
+ await preview.getByRole('button',{name:'Entrar',exact:true}).click();await preview.locator('.viewerPage').waitFor();
  await preview.goto(roleTestURL.split('?')[0]+'?perfil=cozinheiro');
  await preview.getByRole('heading',{name:'Quem é você?'}).waitFor();
  assert.deepEqual(await preview.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('pradela-v1')||k.endsWith('-role-v1'))),[]);
@@ -190,7 +204,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.7');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.8');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
