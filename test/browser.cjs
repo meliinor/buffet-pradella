@@ -9,9 +9,29 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V2.6');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V2.7');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
+
+ await page.locator('[data-nav="catalog"]').click();
+ await page.locator('#filter').selectOption('uso:talheres');
+ assert.equal(await page.locator('#results .useSection').count(),1);
+ for(const name of ['Wolf','Prata','Importados','Diversos']) assert(await page.locator('#results .useSubhead').getByText(name,{exact:true}).count()||await page.locator('#results .useSubhead').filter({hasText:name}).count());
+ await page.locator('#filter').selectOption('uso:fundo');
+ await page.locator('#results').getByText('Napa',{exact:true}).waitFor();
+ await page.locator('#filter').selectOption('uso:servico de salao');
+ await page.locator('#results').getByText('Bandeja de garçom',{exact:true}).waitFor();
+ await page.locator('#filter').selectOption('uso:aparadores de frios e jantar');
+ await page.locator('#results').getByText('Vidro fendi',{exact:true}).last().waitFor();
+ const item=page.locator('.photoCard').filter({hasText:'Vidro fendi'}).first();
+ await item.getByRole('button',{name:'Editar material'}).click();
+ const prod=page.locator('#editProduct');
+ await prod.locator('[name="useGroup"]').fill('Bancada de teste');
+ await prod.locator('[name="useSubgroup"]').fill('Vidros de teste');
+ await prod.getByRole('button',{name:'Salvar alterações'}).click();
+ await page.reload();await page.locator('[data-nav="catalog"]').click();await page.locator('#filter').selectOption('uso:bancada de teste');
+ await page.locator('#results').getByText('Vidro fendi',{exact:true}).waitFor();
+ assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('pradella-demo-v2')).catalog.some(x=>x.name==='Vidro fendi'&&x.cat==='Prataria / cobre'&&x.useGroup==='Bancada de teste')));
  await page.locator('[data-nav="stock"]').click();await page.locator('#search').fill('Taça Barone água');
  const row=page.locator('.stockrow').first();await row.waitFor();
  assert.equal(await row.locator('.stockPrimary>div').count(),2);assert.equal(await row.locator('details.subtleDetails').getAttribute('open'),null);await row.getByText('Ver reservas e ajustes',{exact:true}).click();await row.locator('[data-stocktotal]').waitFor();await row.getByText('Ver reservas e ajustes',{exact:true}).click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));assert.equal(await row.locator('[data-inlinecount]').inputValue(),'450');
@@ -21,8 +41,14 @@ try{
  await page.reload();await page.locator('[data-nav="stock"]').click();await page.locator('#search').fill('Taça Barone água');assert.equal(await row.locator('[data-inlinecount]').inputValue(),'475');
  await page.locator('[data-nav="home"]').click();await page.getByRole('button',{name:'Abrir festa',exact:true}).first().click();
  assert.equal(await page.locator('.workflowTabs button').count(),5);assert.equal(await page.locator('.workflowTabs button.active').getAttribute('data-tab'),'choose');assert.equal(await page.locator('#results [data-pick]').count(),4);
+
+ await page.locator('[data-act="openkit"]').click();await page.locator('#kitSelect').selectOption('uso:talheres');
+ await page.locator('#kitPreview').getByText('Wolf',{exact:true}).waitFor();assert.equal(await page.locator('#kitPreview [data-kititem]:checked').count(),0);
+ await page.locator('[data-act="kitclose"]').click();
  await page.locator('#search').fill('Taça Barone água');
  await page.locator('[data-print-event]').click();
+ assert(await page.locator('#eventPrintPreview .sheetCategory').getByText('Talheres',{exact:true}).count());
+ assert(await page.locator('#eventPrintPreview .sheetSubgroup').getByText('Wolf',{exact:true}).count());
  await page.locator('#eventPrintDialog').waitFor();
  assert.equal(await page.locator('#eventPrintPreview .sheetItem').count(),4);
  assert.equal(await page.locator('#eventPrintPreview .sheetCrewRow').count(),3);
