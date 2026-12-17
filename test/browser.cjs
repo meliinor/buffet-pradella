@@ -47,6 +47,9 @@ try{
  cook.once('dialog',d=>d.accept());await cook.getByRole('button',{name:'Excluir lembrete: Rascunho'}).click();assert.equal(await cook.getByText('Rascunho',{exact:true}).count(),0);
  if(process.env.TASK_SCREENSHOT) await cook.locator('.lastMinute').screenshot({path:process.env.TASK_SCREENSHOT});
  await cook.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
+ const kg=cook.locator('#eventPrintPreview .sheetGroupTable');
+ assert.deepEqual(await kg.locator('.sheetGroupTitle').allTextContents(),['Mercado']);
+ assert.equal(await kg.getByText('Arroz',{exact:true}).count(),1);
  const downloadWait=cook.waitForEvent('download');await cook.getByRole('button',{name:'Baixar lista para a equipe'}).click();const download=await downloadWait;
  const delivery=fs.readFileSync(await download.path());const packet=JSON.parse(delivery);assert.equal(packet.team,'kitchen');assert.deepEqual(packet.lastMinute.map(v=>v.text),['Peça do fogão']);assert.deepEqual(packet.rows.map(v=>[v.name,v.qty]),[['Arroz',700]]);assert(!/Garfo|stockQty|crew/.test(delivery.toString()));
  await cook.locator('[data-act=printclose]').click();
@@ -241,7 +244,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V3.9.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V3.9.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
