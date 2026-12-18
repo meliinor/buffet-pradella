@@ -46,6 +46,26 @@ try{
  await buy.locator('[name=amount]').fill('5 kg');
  await buy.getByRole('button',{name:'Salvar item',exact:true}).click();
  assert.match(await purchase.locator('#purchaseRows').innerText(),/5 kg/);
+ const receive=purchase.getByRole('button',{name:'Registrar chegada de Robalo'});
+ await receive.click();
+ const deliveryForm=purchase.locator('#purchaseReceiptForm');
+ await deliveryForm.locator('[name=received]').fill('2 kg');
+ await deliveryForm.locator('[name=arrived]').fill('2026-12-16');
+ await deliveryForm.getByRole('button',{name:'Registrar parcial',exact:true}).click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Chegou uma parte/);
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Chegou: 2 kg · 16\/12\/2026/);
+ await purchase.getByRole('button',{name:'Copiar para o gerente'}).click();
+ assert.match(await cook.evaluate(()=>window.testPurchaseCopy),/Robalo: pedido original de 5 kg.*Já chegou: 2 kg/);
+ await receive.click();
+ await deliveryForm.locator('[name=received]').fill('3 kg');
+ await deliveryForm.getByRole('button',{name:'Concluir pedido',exact:true}).click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Recebido/);
+ assert(await purchase.getByRole('button',{name:'Copiar para o gerente'}).isDisabled());
+ await purchase.locator('.purchaseUpdates summary').click();
+ cook.once('dialog',d=>d.accept());
+ await purchase.getByRole('button',{name:'Desfazer última chegada de Robalo'}).click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Chegou uma parte/);
+ assert(await purchase.getByRole('button',{name:'Copiar para o gerente'}).isEnabled());
  assert.equal(await buy.locator('select[name=product] option').filter({hasText:'Robalo'}).count(),0);
  await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
  await cook.locator('#kitchenParty').selectOption('');await purchaseButton.click();
@@ -351,7 +371,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V4.2');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V4.3');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 

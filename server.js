@@ -36,12 +36,21 @@ function validLastMinute(rows,team){
   seen.add(r.id);return true;
  });
 }
+function validPurchaseReceipts(rows){
+ if(rows===undefined)return true;
+ if(!Array.isArray(rows)||rows.length>40)return false;
+ const seen=new Set();
+ return rows.every((x,i)=>{
+  if(!x||!id(x.id)||seen.has(x.id)||typeof x.amount!=='string'||!x.amount.trim()||x.amount.length>80||typeof x.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||!date(x.date)||typeof x.complete!=='boolean'||x.complete&&i!==rows.length-1)return false;
+  seen.add(x.id);return true;
+ });
+}
 function validPurchases(rows){
  if(rows===undefined)return true;
  if(!Array.isArray(rows)||rows.length>200)return false;
  const seen=new Set();
  return rows.every(x=>{
-  if(!x||!id(x.id)||seen.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>180||typeof x.amount!=='string'||!x.amount.trim()||x.amount.length>80||typeof x.note!=='string'||x.note.length>180)return false;
+  if(!x||!id(x.id)||seen.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>180||typeof x.amount!=='string'||!x.amount.trim()||x.amount.length>80||typeof x.note!=='string'||x.note.length>180||!validPurchaseReceipts(x.receipts))return false;
   seen.add(x.id);return true;
  });
 }
