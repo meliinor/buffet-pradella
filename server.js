@@ -41,7 +41,7 @@ function validPurchases(rows){
  if(!Array.isArray(rows)||rows.length>200)return false;
  const seen=new Set();
  return rows.every(x=>{
-  if(!x||!id(x.id)||seen.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>160||typeof x.amount!=='string'||!x.amount.trim()||x.amount.length>80||typeof x.note!=='string'||x.note.length>180)return false;
+  if(!x||!id(x.id)||seen.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>180||typeof x.amount!=='string'||!x.amount.trim()||x.amount.length>80||typeof x.note!=='string'||x.note.length>180)return false;
   seen.add(x.id);return true;
  });
 }
