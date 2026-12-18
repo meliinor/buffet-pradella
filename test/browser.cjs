@@ -13,9 +13,16 @@ try{
  const purchaseButton=cook.getByRole('button',{name:'Lista de compras',exact:true});
  const purchase=cook.locator('#purchaseDialog'),buy=cook.locator('#purchaseForm');
  const previous=await cook.evaluate(()=>({kitchen:JSON.stringify(data.kitchen),history:JSON.stringify(data.stockHistory),events:JSON.stringify(data.events)}));
- await purchaseButton.click();
+ const fromRice=cook.getByRole('button',{name:'Adicionar Arroz à lista de compras',exact:true});
+ await fromRice.click();
  assert(await buy.locator('[name=name]').isHidden());
- await buy.getByRole('combobox',{name:'Produto cadastrado'}).selectOption({label:'Arroz'});
+ assert.equal(await buy.locator('[name=product] option:checked').textContent(),'Arroz');
+ assert(await buy.locator('[name=amount]').evaluate(el=>el===document.activeElement));
+ assert.equal(await purchase.locator('#purchaseRows li').count(),0);
+ assert.match(await purchase.locator('#purchaseScope').textContent(),/Compra geral da cozinha/);
+ await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
+ assert.equal(await cook.evaluate(()=>data.purchases?.length||0),0);
+ await fromRice.click();
  await buy.locator('[name=amount]').fill('2 pacotes de 7 kg');
  await buy.locator('[name=note]').fill('Sacos fechados');
  await buy.getByRole('button',{name:'Adicionar item'}).click();
@@ -33,7 +40,10 @@ try{
  await cook.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
  assert.equal(await cook.locator('#eventPrintRoot').textContent(),'');
  await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
- await cook.locator('#kitchenParty').selectOption('demo-festa-a');await purchaseButton.click();
+ await cook.locator('#kitchenParty').selectOption('demo-festa-a');
+ assert.equal(await cook.locator('[data-act=purchaseitem]').count(),0);
+ await purchaseButton.click();
+ assert.equal(await buy.locator('[name=product]').inputValue(),'');
  assert.doesNotMatch(await purchase.locator('#purchaseRows').innerText(),/Arroz/);
  assert.equal(await buy.locator('select[name=product] option').filter({hasText:'Robalo'}).count(),0);
  await buy.getByRole('button',{name:'+ Outro produto',exact:true}).click();
@@ -371,7 +381,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V4.3');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V4.4');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
