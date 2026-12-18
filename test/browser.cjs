@@ -10,6 +10,41 @@ try{
  async function profile(key){const p=await browser.newPage(options);await p.goto(roleTestURL);await p.getByRole('heading',{name:'Quem é você?'}).waitFor();assert.equal(await p.locator('[data-role-pick]').count(),4);await p.locator('[data-role-pick="'+key+'"]').click();return p}
  async function assign(p,password='TestePradella-1'){await p.locator('#roleForm [name=password]').fill(password);await p.locator('#roleForm [name=confirm]').fill(password);await p.getByRole('button',{name:'Criar senha e entrar'}).click();await p.locator('#roleForm').waitFor({state:'detached'})}
  const cook=await profile('cook');await assign(cook);await cook.locator('.kitchenWorkspace').waitFor();
+ const purchaseButton=cook.getByRole('button',{name:'Lista de compras',exact:true});
+ const purchase=cook.locator('#purchaseDialog'),buy=cook.locator('#purchaseForm');
+ const previous=await cook.evaluate(()=>({kitchen:JSON.stringify(data.kitchen),history:JSON.stringify(data.stockHistory),events:JSON.stringify(data.events)}));
+ await purchaseButton.click();
+ await buy.locator('[name=name]').fill('Arroz para compras');
+ await buy.locator('[name=amount]').fill('2 pacotes de 7 kg');
+ await buy.locator('[name=note]').fill('Sacos fechados');
+ await buy.getByRole('button',{name:'Adicionar item'}).click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/2 pacotes de 7 kg/);
+ await purchase.getByRole('button',{name:'Editar Arroz para compras'}).click();
+ await buy.locator('[name=amount]').fill('3 pacotes de 7 kg');await buy.getByRole('button',{name:'Salvar item'}).click();
+ await cook.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>window.testPurchaseCopy=value}});window.print=()=>{}});
+ await purchase.getByRole('button',{name:'Copiar para o gerente'}).click();
+ assert.match(await cook.evaluate(()=>window.testPurchaseCopy),/Arroz para compras: 3 pacotes de 7 kg/);
+ await purchase.getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
+ assert.match(await cook.locator('#eventPrintRoot').textContent(),/Lista de compras/);
+ assert.match(await cook.locator('#eventPrintRoot').textContent(),/3 pacotes de 7 kg/);
+ assert.doesNotMatch(await cook.locator('#eventPrintRoot').textContent(),/Garfo jantar|Materiais da festa/);
+ if(process.env.PURCHASE_PDF)await cook.pdf({path:process.env.PURCHASE_PDF,preferCSSPageSize:true});
+ await cook.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+ assert.equal(await cook.locator('#eventPrintRoot').textContent(),'');
+ await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
+ await cook.locator('#kitchenParty').selectOption('demo-festa-a');await purchaseButton.click();
+ assert.doesNotMatch(await purchase.locator('#purchaseRows').innerText(),/Arroz para compras/);
+ await buy.locator('[name=name]').fill('Tomate da festa');await buy.locator('[name=amount]').fill('4 kg');
+ await buy.getByRole('button',{name:'Adicionar item'}).click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Tomate da festa/);
+ await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
+ await cook.locator('#kitchenParty').selectOption('');await purchaseButton.click();
+ assert.match(await purchase.locator('#purchaseRows').innerText(),/Arroz para compras/);
+ assert.doesNotMatch(await purchase.locator('#purchaseRows').innerText(),/Tomate da festa/);
+ await purchase.getByRole('button',{name:'Fechar',exact:true}).click();
+ const preserved=await cook.evaluate(()=>({kitchen:JSON.stringify(data.kitchen),history:JSON.stringify(data.stockHistory),events:JSON.stringify(data.events.map(({purchases,...e})=>e))}));
+ assert.deepEqual(preserved,previous);
+
  assert.equal(await cook.locator('[data-nav]:visible').count(),0);await cook.locator('#kitchenParty').selectOption('demo-festa-a');
  await cook.locator('[data-act="kitchenpick"]').click();await cook.getByRole('checkbox',{name:'Arroz',exact:true}).check();await cook.getByRole('button',{name:'Incluir na festa'}).click();
  await cook.getByRole('button',{name:'Editar Arroz',exact:true}).click();await cook.locator('#kitchenForm [name=qty]').fill('700');await cook.getByRole('button',{name:'Salvar item'}).click();
@@ -306,7 +341,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V4.0');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V4.1');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
