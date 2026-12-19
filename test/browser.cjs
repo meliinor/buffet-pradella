@@ -123,7 +123,7 @@ try{
  if(process.env.TASK_SCREENSHOT) await cook.locator('.lastMinute').screenshot({path:process.env.TASK_SCREENSHOT});
  await cook.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
  const kg=cook.locator('#eventPrintPreview .sheetGroupTable');
- assert.deepEqual(await kg.locator('.sheetGroupTitle').allTextContents(),['Mercado']);
+ assert.deepEqual(await kg.locator('.sheetGroupLabel').allTextContents(),['Compra seca']);
  assert.equal(await kg.getByText('Arroz',{exact:true}).count(),1);
  const downloadWait=cook.waitForEvent('download');await cook.getByRole('button',{name:'Baixar lista para a equipe'}).click();const download=await downloadWait;
  const delivery=fs.readFileSync(await download.path());const packet=JSON.parse(delivery);assert.equal(packet.team,'kitchen');assert.deepEqual(packet.lastMinute.map(v=>v.text),['Peça do fogão']);assert.deepEqual(packet.rows.map(v=>[v.name,v.qty]),[['Arroz',700]]);assert(!/Garfo|stockQty|crew/.test(delivery.toString()));
@@ -381,7 +381,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const base='http://127.0.0.1:'+server.address().port+'/';
  await page.goto(base+'?demo=1&treino=livre');await page.locator('.demoBanner').waitFor();
- assert.equal(await page.locator('.versionTag').innerText(),'V4.4');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
+ assert.equal(await page.locator('.versionTag').innerText(),'V4.5');await page.locator('.premiumHero').waitFor();assert.equal(await page.locator('.heroMetrics strong').first().innerText(),'2');assert.equal(await page.locator('.heroMetrics strong').last().innerText(),'1');await page.locator('[data-dashfilter="done"]').click();assert.equal(await page.locator('.premiumEventGrid .eventCard').count(),0);await page.locator('[data-dashfilter="all"]').click();await page.locator('[data-dashproduct]').first().click();assert.equal(await page.locator('#search').inputValue(),'Taça Barone água');await page.locator('[data-nav="home"]').click();assert.equal(await page.locator('.quickActions .actionTile').count(),3);
  for(const width of [360,390,768]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Home overflow at '+width)}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByRole('button',{name:'Abrir festa',exact:true}).count(),2);
 
@@ -626,5 +626,42 @@ try{
  assert.match(await page.locator('#eventPrintPreview').innerText(),/Nenhuma função distribuída/);
  assert.deepEqual(errors,[]);
 
+ const mono=await browser.newPage(options);
+ await mono.goto(roleTestURL+'&perfil=cozinheiro');
+ await mono.locator('#kitchenParty').selectOption('demo-festa-a');
+ await mono.locator('[data-act=kitchenpick]').click();
+ for(const name of ['Farinha','Queijo brie','Presunto de Parma'])await mono.getByRole('checkbox',{name,exact:true}).check();
+ await mono.getByRole('button',{name:'Incluir na festa',exact:true}).click();
+ const unchanged=await mono.evaluate(()=>JSON.stringify(data));
+ await mono.getByRole('button',{name:'Imprimir lista da cozinha',exact:true}).click();
+ const monoRoot=mono.locator('#eventPrintRoot');
+ assert.deepEqual(await monoRoot.locator('.sheetGroupLabel').allTextContents(),['Frios','Compra seca','Utensílios','Panelas']);
+ assert.deepEqual(await monoRoot.locator('.sheetGroupIndex').allTextContents(),['01','02','03','04']);
+ for(const [item,group] of [['Arroz','Compra seca'],['Queijo brie','Frios'],['Panela grande','Panelas']]){
+  assert.equal(await monoRoot.getByRole('table',{name:group,exact:true,includeHidden:true}).getByText(item,{exact:true}).count(),1);
+ }
+ assert.equal(await monoRoot.locator('.sheetCheck').count(),6);
+ await mono.emulateMedia({media:'print'});
+ assert.deepEqual(await monoRoot.locator('.sheetGroupTitle th').first().evaluate(el=>{
+  const s=getComputedStyle(el);return [s.color,s.backgroundColor,s.borderTopStyle,s.borderLeftStyle];
+ }),['rgb(0, 0, 0)','rgb(255, 255, 255)','solid','solid']);
+ if(process.env.MONO_PDF)await mono.pdf({path:process.env.MONO_PDF,preferCSSPageSize:true,printBackground:false});
+ assert.equal(await mono.evaluate(()=>JSON.stringify(data)),unchanged);
+ await mono.emulateMedia({media:'screen'});
+ await mono.locator('[data-act=printclose]').click();
+ await mono.evaluate(()=>{window.print=()=>{}});
+ await mono.getByRole('button',{name:'Lista de compras',exact:true}).click();
+ for(const name of ['Arroz','Queijo brie','Panela grande','Farinha']){
+  await mono.locator('#purchaseForm [name=product]').selectOption({label:name});
+  await mono.locator('#purchaseForm [name=amount]').fill('2 unidades');
+  await mono.getByRole('button',{name:'Adicionar item',exact:true}).click();
+ }
+ await mono.locator('#purchaseDialog').getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
+ assert.deepEqual(await monoRoot.locator('.sheetGroupLabel').allTextContents(),['Frios','Compra seca','Panelas']);
+ assert.equal(await monoRoot.locator('.sheetItem').count(),4);
+ assert.match(await monoRoot.textContent(),/2 unidades/);
+ await mono.emulateMedia({media:"print"});
+ assert(await monoRoot.isVisible());
+ if(process.env.MONO_BUYS)await mono.pdf({path:process.env.MONO_BUYS,preferCSSPageSize:true,printBackground:false});
  console.log('PASS navegador: treino, estoque, caixas, persistência, festa, kit, aluguel, voz, baixa, agenda e isolamento.');
 }finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
